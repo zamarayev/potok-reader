@@ -1,4 +1,4 @@
-const CACHE = 'potok-shell-v3';
+const CACHE = 'potok-shell-v4';
 const RUNTIME = 'potok-runtime-v1';
 // Иконки лежат в корне репозитория рядом с manifest.webmanifest.
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png'];

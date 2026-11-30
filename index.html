@@ -208,6 +208,8 @@ button:disabled{opacity:.4}
 <details class="card" id="vcard"><summary>Озвучка</summary>
 <label class="sw"><span>Читать вслух<small>текст идёт за голосом, скорость берётся из ползунка</small></span><input type="checkbox" id="voice"></label>
 <label class="sw"><span>Плавающая скорость<small>длинным словам больше времени, коротким меньше; средний темп держится у цели</small></span><input type="checkbox" id="vfloat"></label>
+<label class="sw"><span>Читать при выключенном экране<small>фоновый режим: на экране блокировки появятся кнопки паузы и перемотки; данные никуда не отправляются</small></span><input type="checkbox" id="bgvoice"></label>
+<label class="sw"><span>Название на экране блокировки<small>по умолчанию показывается только «Поток»</small></span><input type="checkbox" id="locktitle"></label>
 <p class="lab">Голос</p><select id="vname" aria-label="Голос"></select>
 <p class="lab"><span>Высота голоса</span><b><span id="pv"></span></b></p>
 <input type="range" id="pitch" min="0.7" max="1.3" step="0.05" aria-label="Высота голоса">
@@ -229,7 +231,7 @@ button:disabled{opacity:.4}
 <script>
 const $=id=>document.getElementById(id);
 const SAMPLE='Чтение — это не только движение глаз по строке. Глаз прыгает от слова к слову, и каждая остановка занимает долю секунды. Если показывать слова по одному в одном и том же месте, глазам не нужно двигаться вовсе, и скорость можно поднять. Попробуй менять скорость, количество слов за раз и шрифт: где‑то здесь находится твой комфортный режим. Главное — чтобы смысл успевал складываться в голове.';
-let S={wpm:300,n:1,size:48,font:"Literata,Georgia,serif",orp:true,pause:true,theme:'auto',mode:'rsvp',bio:false,align:'center',voice:false,vname:'',vwpm:200,pitch:1,vfloat:true,style:'classic',otheme:'mint'};
+let S={wpm:300,n:1,size:48,font:"Literata,Georgia,serif",orp:true,pause:true,theme:'auto',mode:'rsvp',bio:false,align:'center',voice:false,vname:'',vwpm:200,pitch:1,vfloat:true,bgvoice:true,lockTitle:false,style:'classic',otheme:'mint'};
 try{Object.assign(S,JSON.parse(localStorage.getItem('flow-s')||'{}'))}catch(e){}
 let words=[],i=0,playing=false,tm=null,txt='';
 try{txt=localStorage.getItem('flow-t')||''}catch(e){}
@@ -322,8 +324,8 @@ async function wake(on){
   }catch(e){}
 }
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&playing)wake(true)});
-function play(){if(!words.length)return;if(i>=words.length)i=0;playing=true;$('play').textContent='⏸ Пауза';wake(true);if(S.voice&&hasTTS){vw=vt=0;speakStep()}else if(S.mode==='scroll'){showTape();lt=performance.now();raf=requestAnimationFrame(tloop)}else step()}
-function stop(){playing=false;clearTimeout(tm);wake(false);spk++;try{speechSynthesis.cancel()}catch(e){}cancelAnimationFrame(raf);savePosSoon();$('play').textContent='▶ Читать';upd()}
+function play(){if(!words.length)return;if(i>=words.length)i=0;playing=true;$('play').textContent='⏸ Пауза';wake(true);bgStart();if(S.voice&&hasTTS){vw=vt=0;speakStep()}else if(S.mode==='scroll'){showTape();lt=performance.now();raf=requestAnimationFrame(tloop)}else step()}
+function stop(){playing=false;clearTimeout(tm);wake(false);bgStop();spk++;try{speechSynthesis.cancel()}catch(e){}cancelAnimationFrame(raf);savePosSoon();$('play').textContent='▶ Читать';upd()}
 function toggle(){playing?stop():play()}
 function jump(d){const was=playing;stop();i=Math.max(0,Math.min(words.length-1,i+d));show();if(was)play()}
 
@@ -702,7 +704,7 @@ function savePosSoon(){mirror();clearTimeout(sps);sps=setTimeout(async()=>{await
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){mirror();savePos()}});
 addEventListener('pagehide',()=>{mirror();savePos()});
 async function openParsed(id,title,list){
-  stop();setBook(list);bookId=id;
+  stop();setBook(list);bookId=id;bkTitle=title;
   const m=await dbMeta(id);
   let pos=lsPos(id);if(pos===null)pos=m?(m.pos||0):0;
   if(pos>=words.length-3)pos=0;
@@ -715,7 +717,7 @@ async function openById(id,quiet){
   stop();
   const m=await dbMeta(id),b=await dbBook(id);
   if(!m||!b){renderList();return}
-  setBook(b.chs);bookId=id;
+  setBook(b.chs);bookId=id;bkTitle=m.title;
   let pos=lsPos(id);if(pos===null)pos=m.pos||0;
   if(pos>=words.length-3)pos=0;
   i=pos;show();
@@ -911,6 +913,53 @@ addEventListener('touchstart',()=>{touching=true},{passive:true});
 addEventListener('touchend',()=>{touching=false;bookSnapSoon()},{passive:true});
 addEventListener('touchcancel',()=>{touching=false;bookSnapSoon()},{passive:true});
 addEventListener('resize',()=>{setDockH();if(S.mode==='book')show()});
+let bgAudio=null,bgIgnore=false,bkTitle='';
+function silentWav(){
+  const rate=8000,sec=30,n=rate*sec,buf=new Uint8Array(44+n),dv=new DataView(buf.buffer);
+  const wr=(o,t)=>{for(let k=0;k<t.length;k++)buf[o+k]=t.charCodeAt(k)};
+  wr(0,'RIFF');dv.setUint32(4,36+n,true);wr(8,'WAVE');wr(12,'fmt ');dv.setUint32(16,16,true);dv.setUint16(20,1,true);dv.setUint16(22,1,true);
+  dv.setUint32(24,rate,true);dv.setUint32(28,rate,true);dv.setUint16(32,1,true);dv.setUint16(34,8,true);wr(36,'data');dv.setUint32(40,n,true);
+  for(let k=0;k<n;k++)buf[44+k]=128;
+  for(let k=0;k<n;k+=800)buf[44+k]=129;
+  return new Blob([buf],{type:'audio/wav'});
+}
+function bgMeta(){
+  if(!('mediaSession' in navigator)||typeof MediaMetadata==='undefined')return;
+  try{navigator.mediaSession.metadata=new MediaMetadata({title:(S.lockTitle&&bkTitle)?bkTitle:'Поток',artist:'Озвучка',artwork:[{src:'./icon-192.png',sizes:'192x192',type:'image/png'},{src:'./icon-512.png',sizes:'512x512',type:'image/png'}]})}catch(e){}
+}
+function bgStart(){
+  if(!S.bgvoice||!S.voice||!hasTTS)return;
+  try{
+    if(!bgAudio){bgAudio=new Audio();bgAudio.loop=true;bgAudio.src=URL.createObjectURL(silentWav());bgAudio.onpause=()=>{if(!bgIgnore&&playing)stop()}}
+    const p=bgAudio.play();if(p&&p.catch)p.catch(()=>{});
+  }catch(e){}
+  bgMeta();
+  if('mediaSession' in navigator)navigator.mediaSession.playbackState='playing';
+}
+function bgStop(){
+  try{if(bgAudio){bgIgnore=true;bgAudio.pause();setTimeout(()=>{bgIgnore=false},300)}}catch(e){}
+  if('mediaSession' in navigator)navigator.mediaSession.playbackState='paused';
+}
+function chapJump(d){
+  if(!words.length)return;
+  if(chs.length>1){const c=Math.max(0,Math.min(chs.length-1,chIdx(i)+d));seekTo(chs[c].s)}
+  else seekTo(i+d*150);
+}
+function bgActions(){
+  if(!('mediaSession' in navigator))return;
+  const ms=navigator.mediaSession,set=(a,f)=>{try{ms.setActionHandler(a,f)}catch(e){}};
+  set('play',()=>{if(!playing)play()});
+  set('pause',()=>{if(playing)stop()});
+  set('stop',()=>{if(playing)stop()});
+  set('seekbackward',()=>jump(-10));
+  set('seekforward',()=>jump(10));
+  set('previoustrack',()=>chapJump(-1));
+  set('nexttrack',()=>chapJump(1));
+}
+$('bgvoice').checked=S.bgvoice;$('locktitle').checked=S.lockTitle;
+$('bgvoice').onchange=e=>{S.bgvoice=e.target.checked;save();if(playing){if(S.bgvoice)bgStart();else bgStop()}};
+$('locktitle').onchange=e=>{S.lockTitle=e.target.checked;save();bgMeta()};
+bgActions();
 function asegs(){document.querySelectorAll('#aseg button').forEach(b=>b.classList.toggle('on',b.dataset.a===S.align))}
 document.querySelectorAll('#aseg button').forEach(b=>b.onclick=()=>{S.align=b.dataset.a;save();asegs();show()});
 segs();msegs();asegs();if(S.style!=='orb')S.style='classic';$('style').value=S.style;$('style').onchange=e=>{S.style=e.target.value;save();applyTheme();show()};
