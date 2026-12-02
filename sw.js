@@ -1,61 +1,58 @@
-const CACHE = 'potok-shell-v4';
-const RUNTIME = 'potok-runtime-v1';
-// Иконки лежат в корне репозитория рядом с manifest.webmanifest.
-const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
+const CACHE_NAME = 'potok-pwa-v9';
+const CORE_ASSETS = [
+  './',
+  './index.html',
+  './manifest.json',
+  './icon-192.png',
+  './icon-512.png',
+  'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js'
+];
 
 self.addEventListener('install', event => {
-  // Каждый файл кешируется отдельно: если какого-то нет, установка не ломается целиком.
-  event.waitUntil((async () => {
-    const cache = await caches.open(CACHE);
-    await Promise.allSettled(SHELL.map(url => cache.add(url)));
-    await self.skipWaiting();
-  })());
+  event.waitUntil(
+    caches.open(CACHE_NAME).then(cache => Promise.allSettled(CORE_ASSETS.map(u => cache.add(u))))
+  );
+  self.skipWaiting();
 });
 
 self.addEventListener('activate', event => {
-  event.waitUntil((async () => {
-    const keys = await caches.keys();
-    await Promise.all(keys.filter(key => ![CACHE, RUNTIME].includes(key)).map(key => caches.delete(key)));
-    await self.clients.claim();
-  })());
+  event.waitUntil(
+    caches.keys().then(keys =>
+      Promise.all(keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k)))
+    )
+  );
+  self.clients.claim();
 });
 
 self.addEventListener('fetch', event => {
-  const req = event.request;
-  if (req.method !== 'GET') return;
-  const url = new URL(req.url);
+  if (event.request.method !== 'GET') return;
+  const url = new URL(event.request.url);
 
-  // Локальные файлы приложения: сначала сеть, при отсутствии сети — кеш.
-  if (url.origin === self.location.origin) {
-    event.respondWith((async () => {
-      const cached = await caches.match(req);
-      try {
-        const fresh = await fetch(req);
-        if (fresh && fresh.ok) {
-          const cache = await caches.open(CACHE);
-          cache.put(req, fresh.clone());
-        }
-        return fresh;
-      } catch (_) {
-        return cached || (req.mode === 'navigate' ? caches.match('./index.html') : Response.error());
-      }
-    })());
+  if (event.request.mode === 'navigate' || url.origin === location.origin) {
+    event.respondWith(
+      fetch(event.request)
+        .then(res => {
+          const copy = res.clone();
+          caches.open(CACHE_NAME).then(c => c.put(event.request, copy));
+          return res;
+        })
+        .catch(() => caches.match(event.request).then(r => r || caches.match('./index.html')))
+    );
     return;
   }
 
-  // Кешируем используемые CDN-скрипты и шрифты после первой успешной загрузки.
-  if (['cdnjs.cloudflare.com', 'fonts.googleapis.com', 'fonts.gstatic.com'].includes(url.hostname)) {
-    event.respondWith((async () => {
-      const cache = await caches.open(RUNTIME);
-      const cached = await cache.match(req);
-      if (cached) return cached;
-      try {
-        const response = await fetch(req);
-        if (response && (response.ok || response.type === 'opaque')) cache.put(req, response.clone());
-        return response;
-      } catch (_) {
-        return cached || Response.error();
-      }
-    })());
-  }
+  event.respondWith(
+    caches.match(event.request).then(cached => {
+      const net = fetch(event.request)
+        .then(res => {
+          if (res && res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then(c => c.put(event.request, copy));
+          }
+          return res;
+        })
+        .catch(() => cached);
+      return cached || net;
+    })
+  );
 });
