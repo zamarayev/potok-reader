@@ -170,6 +170,13 @@ button:disabled{opacity:.4}
 .tr button.main svg{width:20px;height:20px;margin:0}
 #vbtn .waves{transition:opacity .2s}
 #vbtn:not(.on) .waves{opacity:.4}
+
+.page span.cur,.bk-page span.cur{padding:0!important;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.page span.cur,.bk-page span.cur{box-shadow:0 0 0 2px var(--acc)}
+[data-style=orb] .page span.cur,[data-style=orb] .bk-page span.cur{box-shadow:0 0 0 2px var(--acc),0 3px 10px color-mix(in srgb,var(--acc) 40%,transparent)}
+.bk-foot{padding:3px 10px 4px;gap:6px}
+.bk-foot button{min-height:38px;height:38px;min-width:50px;font-size:20px;position:relative}
+.bk-foot button::after{content:"";position:absolute;inset:-4px}
 </style>
 </head>
 <body>
@@ -193,6 +200,7 @@ button:disabled{opacity:.4}
 <div class="seg" id="nseg"><button data-n="1">1</button><button data-n="2">2</button><button data-n="3">3</button><button data-n="4">4</button></div>
 </section>
 <details class="card" open><summary>Вид и поведение</summary>
+<p class="lab">Язык интерфейса</p><select id="lang" aria-label="Язык интерфейса"><option value="auto">Авто</option><option value="ru">Русский</option><option value="uk">Українська</option><option value="en">English</option></select>
 <p class="lab">Стиль оформления</p>
 <select id="style" aria-label="Стиль оформления"><option value="classic">Классика</option><option value="orb">Круг</option></select>
 <p class="hint">«Круг»: мягкий стиль с круглыми кнопками и своими цветовыми темами. В «Классике» темы свои: светлая, сепия, тёмная.</p>
@@ -216,6 +224,8 @@ button:disabled{opacity:.4}
 <label class="sw"><span>Плавающая скорость<small>длинным словам больше времени, коротким меньше; средний темп держится у цели</small></span><input type="checkbox" id="vfloat"></label>
 <label class="sw"><span>Читать при выключенном экране<small>фоновый режим: на экране блокировки появятся кнопки паузы и перемотки; данные никуда не отправляются</small></span><input type="checkbox" id="bgvoice"></label>
 <label class="sw"><span>Название на экране блокировки<small>по умолчанию показывается только «Поток»</small></span><input type="checkbox" id="locktitle"></label>
+<label class="sw"><span>Выбирать голос по языку текста<small>Определяется автоматически: русский, украинский, английский</small></span><input type="checkbox" id="autovoice"></label>
+<p class="hint" id="vlang"></p>
 <p class="lab">Голос</p><select id="vname" aria-label="Голос"></select>
 <p class="lab"><span>Высота голоса</span><b><span id="pv"></span></b></p>
 <input type="range" id="pitch" min="0.7" max="1.3" step="0.05" aria-label="Высота голоса">
@@ -236,14 +246,18 @@ button:disabled{opacity:.4}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script>
 const $=id=>document.getElementById(id);
-const SAMPLE='Чтение — это не только движение глаз по строке. Глаз прыгает от слова к слову, и каждая остановка занимает долю секунды. Если показывать слова по одному в одном и том же месте, глазам не нужно двигаться вовсе, и скорость можно поднять. Попробуй менять скорость, количество слов за раз и шрифт: где‑то здесь находится твой комфортный режим. Главное — чтобы смысл успевал складываться в голове.';
-let S={wpm:300,n:1,size:48,font:"Literata,Georgia,serif",orp:true,pause:true,theme:'auto',mode:'rsvp',bio:false,align:'center',voice:false,vname:'',vwpm:200,pitch:1,vfloat:true,bgvoice:true,lockTitle:false,style:'classic',otheme:'mint'};
+let LANG='ru';
+const TITLE_RU=document.title;
+const TR={"Авто":["Авто","Auto"],"Бионик":["Біонік","Bionic"],"Вид и поведение":["Вигляд і поведінка","Appearance & behavior"],"Выравнивание слова (режим «Слово»)":["Вирівнювання слова (режим «Слово»)","Word alignment (“Word” mode)"],"Высота голоса":["Висота голосу","Voice pitch"],"Голос":["Голос","Voice"],"Загрузить текст":["Завантажити текст","Load text"],"Классика":["Класика","Classic"],"Книга":["Книга","Book"],"Круг":["Коло","Round"],"Лента":["Стрічка","Ticker"],"Моноширинный":["Моноширинний","Monospace"],"Nunito (округлый)":["Nunito (округлий)","Nunito (rounded)"],"Название на экране блокировки":["Назва на екрані блокування","Title on the lock screen"],"Недавние книги":["Нещодавні книги","Recent books"],"Озвучка":["Озвучення","Voice reading"],"Открыть книгу":["Відкрити книгу","Open a book"],"Персонаж":["Персонаж","Character"],"Плавающая скорость":["Плаваюча швидкість","Adaptive speed"],"По центру":["По центру","Centered"],"По якорю":["За якорем","By anchor"],"Подсветка":["Підсвітка","Highlight"],"Размер шрифта":["Розмір шрифту","Font size"],"Режим чтения":["Режим читання","Reading mode"],"Светлая":["Світла","Light"],"Свой текст":["Власний текст","Your text"],"Сепия":["Сепія","Sepia"],"Системный":["Системний","System"],"Скорость":["Швидкість","Speed"],"Слово":["Слово","Word"],"Стиль оформления":["Стиль оформлення","Style"],"Тема":["Тема","Theme"],"Тёмная":["Темна","Dark"],"Умные паузы":["Розумні паузи","Smart pauses"],"Читать вслух":["Читати вголос","Read aloud"],"Читать при выключенном экране":["Читати при вимкненому екрані","Keep reading with the screen off"],"Шрифт":["Шрифт","Font"],"Якорная буква":["Якірна літера","Anchor letter"],"Язык интерфейса":["Мова інтерфейсу","Interface language"],"Выбирать голос по языку текста":["Обирати голос за мовою тексту","Pick the voice by text language"],"Определяется автоматически: русский, украинский, английский":["Визначається автоматично: російська, українська, англійська","Detected automatically: Russian, Ukrainian, English"],"Язык текста":["Мова тексту","Text language"],"русский":["російська","Russian"],"украинский":["українська","Ukrainian"],"английский":["англійська","English"],"Слов за раз (для режимов «Слово» и «Подсветка»)":["Слів за раз (для режимів «Слово» та «Підсвітка»)","Words at a time (for “Word” and “Highlight” modes)"],"«Круг»: мягкий стиль с круглыми кнопками и своими цветовыми темами. В «Классике» темы свои: светлая, сепия, тёмная.":["«Коло»: м’який стиль із круглими кнопками та власними кольоровими темами. У «Класиці» теми свої: світла, сепія, темна.","“Round”: a soft style with round buttons and its own color themes. “Classic” has its own: light, sepia, dark."],"Пробел: старт/пауза. Стрелки ←/→: перемотка. Удерживайте кнопки перемотки для быстрой перемотки. Ползунки: тяните за бегунок или задержите палец на дорожке.":["Пробіл: старт/пауза. Стрілки ←/→: перемотування. Утримуйте кнопки перемотування для швидкого перемотування. Повзунки: тягніть за бігунок або притримайте палець на доріжці.","Space: start/pause. Arrows ←/→: skip. Hold the skip buttons to fast-forward. Sliders: drag the knob, or press and hold on the track."],"Слово: по одному на экране. Подсветка: страница текста с маркером. Лента: бегущая строка, слова плывут через центр. Книга: постраничное чтение во весь экран.":["Слово: по одному на екрані. Підсвітка: сторінка тексту з маркером. Стрічка: рядок, що біжить, слова пливуть через центр. Книга: посторінкове читання на весь екран.","Word: one at a time on screen. Highlight: a page of text with a marker. Ticker: a running line, words flow through the center. Book: page-by-page reading, full screen."],"Форматы: EPUB, FB2, FB2.ZIP, DOCX, PDF (с текстовым слоем), TXT, HTML":["Формати: EPUB, FB2, FB2.ZIP, DOCX, PDF (з текстовим шаром), TXT, HTML","Formats: EPUB, FB2, FB2.ZIP, DOCX, PDF (with a text layer), TXT, HTML"],"выглядывает из-за краёв, следит за пальцем и шутит":["визирає з-за країв, стежить за пальцем і жартує","peeks out from behind the edges, follows your finger and jokes"],"выделять начало слов в «Подсветке» и «Ленте»":["виділяти початок слів у «Підсвітці» та «Стрічці»","bold the start of words in “Highlight” and “Ticker”"],"длинным словам больше времени, коротким меньше; средний темп держится у цели":["довгим словам більше часу, коротким менше; середній темп тримається біля цілі","long words get more time, short ones less; the average pace stays near the target"],"дольше на знаках препинания и длинных словах":["довше на розділових знаках і довгих словах","longer pauses on punctuation and long words"],"красная опорная буква в режиме «Слово»":["червона опорна літера в режимі «Слово»","red anchor letter in “Word” mode"],"по умолчанию показывается только «Поток»":["за замовчуванням показується лише «Поток»","only “Поток” is shown by default"],"сл/мин":["сл/хв","wpm"],"текст идёт за голосом, скорость берётся из ползунка":["текст іде за голосом, швидкість береться з повзунка","the text follows the voice; speed comes from the slider"],"фоновый режим: на экране блокировки появятся кнопки паузы и перемотки; данные никуда не отправляются":["фоновий режим: на екрані блокування з’являться кнопки паузи та перемотування; дані нікуди не надсилаються","background mode: pause and skip buttons appear on the lock screen; no data is sent anywhere"],"Вперёд на 10 слов":["Вперед на 10 слів","Forward 10 words"],"Вставь сюда текст…":["Встав сюди текст…","Paste text here…"],"Глава":["Розділ","Chapter"],"Нажмите, чтобы начать или остановить чтение":["Натисніть, щоб почати або зупинити читання","Tap to start or stop reading"],"Назад на 10 слов":["Назад на 10 слів","Back 10 words"],"Позиция в тексте":["Позиція в тексті","Position in the text"],"Предыдущая страница":["Попередня сторінка","Previous page"],"Скорость, слов в минуту":["Швидкість, слів за хвилину","Speed, words per minute"],"Следующая страница":["Наступна сторінка","Next page"],"Текст для чтения":["Текст для читання","Text to read"],"Поток — чтение по словам":["Поток — читання по словах","Поток — word-by-word reading"],"Поток · Друзья":["Поток · Друзі","Поток · Friends"],"Текст":["Текст","Text"],"Конец":["Кінець","The end"],"Вставь текст ниже":["Встав текст нижче","Paste text below"]," с":[" с"," s"]," мин":[" хв"," min"],"Пауза":["Пауза","Pause"],"Читать":["Читати","Read"],"Мята":["М’ята","Mint"],"Лаванда":["Лаванда","Lavender"],"Персик":["Персик","Peach"],"Океан":["Океан","Ocean"],"Ночь":["Ніч","Night"],"Часть":["Частина","Part"],"Стр.":["Стор.","pp."],"библиотека распаковки не загрузилась":["бібліотека розпакування не завантажилась","the unzip library failed to load"],"это не DOCX":["це не DOCX","this is not a DOCX file"],"не удалось загрузить ":["не вдалося завантажити ","could not load "],"страница":["сторінка","page"],"из":["з","of"],"в PDF нет текстового слоя (похоже на скан)":["у PDF немає текстового шару (схоже на скан)","the PDF has no text layer (looks like a scan)"],"Читаю файл…":["Читаю файл…","Reading the file…"],"в архиве нет .fb2":["в архіві немає .fb2","there is no .fb2 inside the archive"],"текст не найден":["текст не знайдено","no text found"],"Открыто":["Відкрито","Opened"],"слов":["слів","words"],"глав":["розділів","chapters"],"продолжаю с":["продовжую з","resuming from"],"Не удалось открыть":["Не вдалося відкрити","Could not open"],"ср.":["сер.","avg."],"Озвучка недоступна":["Озвучення недоступне","Voice reading is unavailable"],"ошибка":["помилка","error"],"Озвучка недоступна в этом окне. Откройте страницу в обычном браузере (Safari или Chrome).":["Озвучення недоступне в цьому вікні. Відкрийте сторінку у звичайному браузері (Safari або Chrome).","Voice reading is not available in this window. Open the page in a regular browser (Safari or Chrome)."],"Другие языки (по алфавиту)":["Інші мови (за алфавітом)","Other languages (alphabetical)"],"Русских голосов не найдено, показаны все доступные.":["Російських голосів не знайдено, показано всі доступні.","No Russian voices found; showing all available ones."],"Голоса со ★ звучат естественнее остальных.":["Голоси зі ★ звучать природніше за інші.","Voices marked ★ sound more natural than the others."],"Нужен голос получше: скачайте «Расширенный» или Premium в настройках телефона (раздел «Речь» или «Синтез речи»).":["Потрібен кращий голос: завантажте «Розширений» або Premium у налаштуваннях телефона (розділ «Мовлення» або «Синтез мовлення»).","Need a better voice? Download an “Enhanced” or Premium voice in your phone settings (“Speech” or “Text-to-speech”)."],"Убрать из списка":["Прибрати зі списку","Remove from list"],"стр.":["стор.","p."],"Перерыв на морковку":["Перерва на морквину","Carrot break"],"Уже четверть! Так держать ♡":["Вже чверть! Так тримати ♡","A quarter already! Keep it up ♡"],"Половина позади! Ты умница!":["Половина позаду! Ти розумничка!","Halfway there! You’re doing great!"],"Три четверти! Почти у цели ♡":["Три чверті! Майже біля мети ♡","Three quarters! Almost there ♡"],"Финиш! Обнимашки!":["Фініш! Обіймашки!","Finish line! Hugs!"],"Я рядом. Читай не торопясь, я никуда не убегу ♡":["Я поруч. Читай не поспішаючи, я нікуди не втечу ♡","I’m right here. Read at your own pace, I’m not going anywhere ♡"],"Ты молодец, что читаешь. Я тобой горжусь!":["Ти молодець, що читаєш. Я тобою пишаюся!","Good for you for reading. I’m proud of you!"],"Пусть каждая страничка будет как тёплое одеяло.":["Нехай кожна сторінка буде як тепла ковдра.","May every page feel like a warm blanket."],"Мы с тобой хорошая команда, правда?":["Ми з тобою гарна команда, правда?","We make a good team, don’t we?"],"Тихонько посижу тут и посторожу твою закладку.":["Тихенько посиджу тут і постережу твою закладку.","I’ll sit here quietly and guard your bookmark."],"Спасибо, что читаешь со мной. Это самое уютное время.":["Дякую, що читаєш зі мною. Це найзатишніший час.","Thanks for reading with me. This is the coziest time."],"Ушки на макушке: слушаю, как шуршат страницы.":["Вушка на маківці: слухаю, як шелестять сторінки.","Ears up: I’m listening to the pages rustle."],"Если устанешь, просто нажми паузу. Я подожду.":["Якщо втомишся, просто натисни паузу. Я зачекаю.","If you get tired, just press pause. I’ll wait."],"Я припас для тебя морковку. Потом отдам, честно!":["Я припас для тебе морквину. Потім віддам, чесно!","I saved a carrot for you. I’ll hand it over later, promise!"],"Чай заварился? Книжка ждёт, а я рядом.":["Чай заварився? Книжка чекає, а я поруч.","Is the tea ready? The book is waiting, and I’m right here."],"Каждая глава — маленькое приключение. Я с тобой!":["Кожен розділ — маленька пригода. Я з тобою!","Every chapter is a little adventure. I’m with you!"],"Ты сегодня читаешь особенно здорово.":["Ти сьогодні читаєш особливо чудово.","You’re reading especially well today."],"Хочешь, подержу страничку? Лапки тёплые.":["Хочеш, потримаю сторінку? Лапки теплі.","Want me to hold the page? My paws are warm."],"Если что, я за тебя болею. Всегда.":["Якщо що, я за тебе вболіваю. Завжди.","Just so you know, I’m rooting for you. Always."],"Мягкие слова, мягкие лапки, мягкий вечер ♡":["М’які слова, м’які лапки, м’який вечір ♡","Soft words, soft paws, a soft evening ♡"],"Книжки пахнут уютом. Я проверил носиком.":["Книжки пахнуть затишком. Я перевірив носиком.","Books smell like comfort. I checked with my nose."],"Не спеши. Хорошие истории любят неторопливых.":["Не поспішай. Гарні історії люблять неквапливих.","Take your time. Good stories like unhurried readers."],"Тсс… героям тоже нравится, что ты их читаешь.":["Тсс… героям теж подобається, що ти їх читаєш.","Shh… the characters like it that you’re reading them, too."],"Можно я прижмусь ушком к твоей книжке?":["Можна я притулюся вушком до твоєї книжки?","May I press my ear against your book?"],"Ты моё любимое читающее чудо.":["Ти моє улюблене читаюче диво.","You are my favorite reading wonder."],"Я тут просто мимо проходил. Читай-читай ♡":["Я тут просто повз проходив. Читай-читай ♡","I was just passing by. Keep reading ♡"],"Уже поздно… давай ещё главку и спать? Я укрою тебя ушками ♡":["Вже пізно… давай ще розділ і спати? Я вкрию тебе вушками ♡","It’s late… one more chapter and then bed? I’ll tuck you in with my ears ♡"],"Доброе утро! Читаем вместе? Я уже умылся ♡":["Доброго ранку! Читаємо разом? Я вже вмився ♡","Good morning! Reading together? I’ve already washed up ♡"],"Ого, как быстро! Держусь за ушки ♡":["Ого, як швидко! Тримаюся за вушка ♡","Wow, so fast! Holding on to my ears ♡"],"Ой! Щекотно немножко…":["Ой! Трішки лоскотно…","Oh! A little ticklish…"],"Эй, я всё вижу!":["Гей, я все бачу!","Hey, I can see everything!"],"Тыц-тыц! Я тут!":["Тиць-тиць! Я тут!","Boop-boop! I’m here!"],"Ещё разочек — и я удивлюсь.":["Ще разочок — і я здивуюся.","One more time and I’ll be surprised."],"Ой-ой… у меня всё закружилось!":["Ой-ой… у мене все закрутилося!","Oh my… everything is spinning!"],"Фух! Уже лучше. Но больше так не надо ♡":["Фух! Вже краще. Але більше так не треба ♡","Phew! Better now. But please don’t do that again ♡"],"Я вернулся! Скучали?":["Я повернувся! Сумували?","I’m back! Did you miss me?"],"Ладно, ладно… держи обнимашки!":["Гаразд, гаразд… тримай обіймашки!","Okay, okay… here, have a hug!"],"Хрум-хрум! Это для вдохновения ♡":["Хрум-хрум! Це для натхнення ♡","Crunch-crunch! It’s for inspiration ♡"],"Бу! Испугался? Я тоже ♡":["Бу! Злякався? Я теж ♡","Boo! Scared? Me too ♡"],"Бе-е! Шучу ♡ Я тебя люблю.":["Бе-е! Жартую ♡ Я тебе люблю.","Bleh! Just kidding ♡ I love you."],"Хи-хи! Щекотно! Хватит, хватит!":["Хі-хі! Лоскотно! Годі, годі!","Hee-hee! That tickles! Stop, stop!"],"Ура! Мы дочитали! Ты умница ♡":["Ура! Ми дочитали! Ти розумничка ♡","Hooray! We finished! You’re wonderful ♡"],"Отдыхаем? Я рядом ♡":["Відпочиваємо? Я поруч ♡","Taking a break? I’m right here ♡"],"Ой! Я не спал, я просто глазки отдыхал ♡":["Ой! Я не спав, я просто оченята відпочивав ♡","Oh! I wasn’t sleeping, my eyes were just resting ♡"],"Привет! Я буду тихонько выглядывать ♡":["Привіт! Я тихенько визиратиму ♡","Hi! I’ll peek out quietly ♡"],"Ой, новая книжка! Начнём вместе?":["Ой, нова книжка! Почнемо разом?","Oh, a new book! Shall we start together?"]};
+function L(s){if(LANG==='ru')return s;const r=TR[s];return r?r[LANG==='uk'?0:1]:s}
+const SAMPLES={"ru": "Чтение — это не только движение глаз по строке. Глаз прыгает от слова к слову, и каждая остановка занимает долю секунды. Если показывать слова по одному в одном и том же месте, глазам не нужно двигаться вовсе, и скорость можно поднять. Попробуй менять скорость, количество слов за раз и шрифт: где‑то здесь находится твой комфортный режим. Главное — чтобы смысл успевал складываться в голове.", "uk": "Читання — це не лише рух очей по рядку. Око стрибає від слова до слова, і кожна зупинка займає частку секунди. Якщо показувати слова по одному в одному й тому самому місці, очам не треба рухатися зовсім, і швидкість можна підняти. Спробуй змінювати швидкість, кількість слів за раз і шрифт: десь тут ховається твій зручний режим. Головне — щоб зміст устигав складатися в голові.", "en": "Reading is not only about moving your eyes along a line. The eye jumps from word to word, and every stop takes a fraction of a second. If words appear one at a time in the same place, your eyes do not have to move at all, and the speed can go up. Try changing the speed, the number of words at a time and the font: your comfortable mode is somewhere here. What matters is that the meaning has time to form in your head."};
+let S={wpm:300,n:1,size:48,font:"Literata,Georgia,serif",orp:true,pause:true,theme:'auto',mode:'rsvp',bio:false,align:'center',voice:false,vname:'',vwpm:200,pitch:1,vfloat:true,bgvoice:true,lockTitle:false,lang:'auto',autoVoice:true,vpref:{},style:'classic',otheme:'mint'};
 try{Object.assign(S,JSON.parse(localStorage.getItem('flow-s')||'{}'))}catch(e){}
 let words=[],i=0,playing=false,tm=null,txt='';
 try{txt=localStorage.getItem('flow-t')||''}catch(e){}
 function save(){try{localStorage.setItem('flow-s',JSON.stringify(S))}catch(e){}}
 function setText(t){
-  setBook([{t:'Текст',text:t}]);
+  setBook([{t:L('Текст'),text:t}]);
   try{localStorage.setItem('flow-t',t)}catch(e){}
 }
 let chs=[],pb=new Set(),ws=0,we=0,spans=[],hlPrev=[],raf=0,lt=0,sy=0,filled=false;
@@ -285,7 +299,7 @@ function show(){
   const c=chunk();
   o.style.fontSize=fitSize(c)+'px';
   o.textContent='';
-  if(!c.length){o.className='plain';o.textContent=words.length?'Конец':'Вставь текст ниже';upd();return}
+  if(!c.length){o.className='plain';o.textContent=words.length?L('Конец'):L('Вставь текст ниже');upd();return}
   if(S.n===1&&S.orp){
     const w=c[0],p=orpIdx(w);
     o.className=S.align==='anchor'?'w':'plain';
@@ -301,7 +315,7 @@ function upd(){
   if(!dragging)$('seek').value=i;
   if(chs.length){let c=0;while(c+1<chs.length&&chs[c+1].s<=i)c++;if($('chap').value!=c)$('chap').value=c}
   const left=Math.max(0,n-i)/(S.voice&&hasTTS?S.vwpm:S.wpm);
-  $('eta').textContent=n?('≈ '+(left<1?Math.round(left*60)+' с':Math.round(left)+' мин')):'';
+  $('eta').textContent=n?('≈ '+(left<1?Math.round(left*60)+L(' с'):Math.round(left)+L(' мин'))):'';
 }
 function delay(c){
   let d=60000/S.wpm*c.length;
@@ -330,8 +344,8 @@ async function wake(on){
   }catch(e){}
 }
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&playing)wake(true)});
-function play(){if(!words.length)return;if(i>=words.length)i=0;playing=true;$('play').innerHTML=IC.pause+'<span>Пауза</span>';wake(true);bgStart();if(S.voice&&hasTTS){vw=vt=0;speakStep()}else if(S.mode==='scroll'){showTape();lt=performance.now();raf=requestAnimationFrame(tloop)}else step()}
-function stop(){playing=false;clearTimeout(tm);wake(false);bgStop();spk++;try{speechSynthesis.cancel()}catch(e){}cancelAnimationFrame(raf);savePosSoon();$('play').innerHTML=IC.play+'<span>Читать</span>';upd()}
+function play(){if(!words.length)return;if(i>=words.length)i=0;playing=true;$('play').innerHTML=IC.pause+'<span>'+L('Пауза')+'</span>';wake(true);bgStart();if(S.voice&&hasTTS){autoVoice();vw=vt=0;speakStep()}else if(S.mode==='scroll'){showTape();lt=performance.now();raf=requestAnimationFrame(tloop)}else step()}
+function stop(){playing=false;clearTimeout(tm);wake(false);bgStop();spk++;try{speechSynthesis.cancel()}catch(e){}cancelAnimationFrame(raf);savePosSoon();$('play').innerHTML=IC.play+'<span>'+L('Читать')+'</span>';upd()}
 function toggle(){playing?stop():play()}
 function jump(d){const was=playing;stop();i=Math.max(0,Math.min(words.length-1,i+d));show();if(was)play()}
 
@@ -368,7 +382,7 @@ const TH={classic:[['auto','Авто'],['light','Светлая'],['sepia','Се
 let thFor='';
 function fillThemes(){
   const k=S.style==='orb'?'orb':'classic',sel=$('theme');
-  if(thFor!==k){thFor=k;sel.textContent='';TH[k].forEach(([v,t])=>{const o=document.createElement('option');o.value=v;o.textContent=t;sel.appendChild(o)})}
+  if(thFor!==k){thFor=k;sel.textContent='';TH[k].forEach(([v,t])=>{const o=document.createElement('option');o.value=v;o.textContent=L(t);sel.appendChild(o)})}
   sel.value=k==='orb'?S.otheme:S.theme;
 }
 function applyTheme(){
@@ -377,7 +391,7 @@ function applyTheme(){
   else{r.removeAttribute('data-style');r.removeAttribute('data-orb');if(S.theme==='auto')r.removeAttribute('data-theme');else r.setAttribute('data-theme',S.theme)}
   fillThemes();
 }
-$('load').onclick=()=>{stop();const t=$('txt').value.trim();if(t)openParsed('txt|'+t.length+'|'+t.slice(0,40),'Свой текст: '+t.slice(0,28)+'…',[{t:'Текст',text:t}]);else setText(SAMPLE)};
+$('load').onclick=()=>{stop();const t=$('txt').value.trim();if(t)openParsed('txt|'+t.length+'|'+t.slice(0,40),L('Свой текст')+': '+t.slice(0,28)+'…',[{t:L('Текст'),text:t}]);else{setText(sampleText());usingSample=true}};
 $('file').onclick=()=>$('fi').click();
 function mk(k){const s=document.createElement('span'),w=words[k];
   if(S.bio){const h=Math.ceil(w.length/2),b=document.createElement('b');b.textContent=w.slice(0,h);s.appendChild(b);s.appendChild(document.createTextNode(w.slice(h)))}else s.textContent=w;
@@ -443,9 +457,9 @@ function fb2(xml){
     if(s.closest('body').getAttribute('name')==='notes')return;
     const ch=[...s.children],ti=ch.find(e=>e.localName==='title');
     const tx=ch.filter(e=>!['section','title','image'].includes(e.localName)).map(e=>e.textContent.trim()).filter(Boolean);
-    if(tx.length)out.push({t:(ti?ti.textContent.replace(/\s+/g,' ').trim():'')||('Часть '+(out.length+1)),text:tx.join('\n')});
+    if(tx.length)out.push({t:(ti?ti.textContent.replace(/\s+/g,' ').trim():'')||(L('Часть')+' '+(out.length+1)),text:tx.join('\n')});
   });
-  if(!out.length)out.push({t:'Текст',text:d.documentElement.textContent});
+  if(!out.length)out.push({t:L('Текст'),text:d.documentElement.textContent});
   return out;
 }
 async function epub(buf){
@@ -462,16 +476,16 @@ async function epub(buf){
     const doc=new DOMParser().parseFromString(await rd(path),'text/html');
     const h1=doc.querySelector('h1,h2,h3'),bl=htmlBlocks(doc);
     if(bl.join(' ').length<40)continue;
-    out.push({t:(h1&&h1.textContent.replace(/\s+/g,' ').trim().slice(0,60))||('Глава '+(out.length+1)),text:bl.join('\n')});
+    out.push({t:(h1&&h1.textContent.replace(/\s+/g,' ').trim().slice(0,60))||(L('Глава')+' '+(out.length+1)),text:bl.join('\n')});
   }
   return out;
 }
 async function docx(buf){
-  if(typeof JSZip==='undefined')throw new Error('библиотека распаковки не загрузилась');
+  if(typeof JSZip==='undefined')throw new Error(L('библиотека распаковки не загрузилась'));
   const z=await JSZip.loadAsync(buf),f=z.file('word/document.xml');
-  if(!f)throw new Error('это не DOCX');
+  if(!f)throw new Error(L('это не DOCX'));
   const d=new DOMParser().parseFromString(await f.async('string'),'text/xml'),out=[];
-  let cur={t:'Текст',text:[]};
+  let cur={t:L('Текст'),text:[]};
   [...d.getElementsByTagName('w:p')].forEach(p=>{
     const tx=[...p.getElementsByTagName('w:t')].map(t=>t.textContent).join('').trim();if(!tx)return;
     const st=p.getElementsByTagName('w:pStyle')[0],v=st?(st.getAttribute('w:val')||''):'';
@@ -481,7 +495,7 @@ async function docx(buf){
   if(cur.text.length)out.push({t:cur.t,text:cur.text.join('\n')});
   return out;
 }
-function loadScript(src){return new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>no(new Error('не удалось загрузить '+src.split('/').pop()));document.head.appendChild(s)})}
+function loadScript(src){return new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>no(new Error(L('не удалось загрузить ')+src.split('/').pop()));document.head.appendChild(s)})}
 async function pdf(buf){
   const B='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
   if(!window.pdfjsLib)await loadScript(B+'pdf.min.js');
@@ -489,7 +503,7 @@ async function pdf(buf){
   pdfjsLib.GlobalWorkerOptions.workerSrc=B+'pdf.worker.min.js';
   const doc=await pdfjsLib.getDocument({data:new Uint8Array(buf)}).promise,pages=[];
   for(let k=1;k<=doc.numPages;k++){
-    $('msg').textContent='PDF: страница '+k+' из '+doc.numPages+'…';
+    $('msg').textContent='PDF: '+L('страница')+' '+k+' '+L('из')+' '+doc.numPages+'…';
     const tc=await (await doc.getPage(k)).getTextContent(),ls=[];
     let line='',y=null,pe=0,h=10,py=0;
     const flush=()=>{if(line.trim())ls.push({s:line.trim(),y:py,h});line=''};
@@ -510,29 +524,29 @@ async function pdf(buf){
     if(para)res.push(para);
     pages.push(res.join('\n'));
   }
-  if(pages.join('').replace(/\s/g,'').length<50)throw new Error('в PDF нет текстового слоя (похоже на скан)');
+  if(pages.join('').replace(/\s/g,'').length<50)throw new Error(L('в PDF нет текстового слоя (похоже на скан)'));
   const out=[];
-  for(let k=0;k<pages.length;k+=10){const tx=pages.slice(k,k+10).join('\n').trim();if(tx)out.push({t:'Стр. '+(k+1)+'–'+Math.min(k+10,pages.length),text:tx})}
+  for(let k=0;k<pages.length;k+=10){const tx=pages.slice(k,k+10).join('\n').trim();if(tx)out.push({t:L('Стр.')+' '+(k+1)+'–'+Math.min(k+10,pages.length),text:tx})}
   return out;
 }
 $('fi').onchange=async e=>{
   const f=e.target.files[0];if(!f)return;stop();
-  const msg=$('msg');msg.textContent='Читаю файл…';
+  const msg=$('msg');msg.textContent=L('Читаю файл…');
   try{
     const buf=await f.arrayBuffer(),n=f.name.toLowerCase();let list;
     if(/\.(epub|zip)$/.test(n)){
-      if(typeof JSZip==='undefined')throw new Error('библиотека распаковки не загрузилась');
+      if(typeof JSZip==='undefined')throw new Error(L('библиотека распаковки не загрузилась'));
       if(/\.epub$/.test(n))list=await epub(buf);
-      else{const z=await JSZip.loadAsync(buf),k=Object.keys(z.files).find(x=>/\.fb2$/i.test(x));if(!k)throw new Error('в архиве нет .fb2');list=fb2(dec(await z.file(k).async('arraybuffer')))}
+      else{const z=await JSZip.loadAsync(buf),k=Object.keys(z.files).find(x=>/\.fb2$/i.test(x));if(!k)throw new Error(L('в архиве нет .fb2'));list=fb2(dec(await z.file(k).async('arraybuffer')))}
     }else if(/\.docx$/.test(n))list=await docx(buf);
     else if(/\.pdf$/.test(n))list=await pdf(buf);
     else if(/\.fb2$/.test(n))list=fb2(dec(buf));
     else if(/\.html?$/.test(n))list=[{t:f.name,text:htmlBlocks(new DOMParser().parseFromString(dec(buf),'text/html')).join('\n')}];
     else list=[{t:f.name,text:dec(buf)}];
-    if(!list.length)throw new Error('текст не найден');
+    if(!list.length)throw new Error(L('текст не найден'));
     const rp=await openParsed(f.name+'|'+f.size,f.name.replace(/\.[^.]+$/,''),list);
-    msg.textContent='Открыто: '+f.name+' · слов: '+words.length+(chs.length>1?' · глав: '+chs.length:'')+(rp>0?' · продолжаю с '+Math.round(rp/words.length*100)+'%':'');
-  }catch(err){msg.textContent='Не удалось открыть: '+err.message}
+    msg.textContent=L('Открыто')+': '+f.name+' · '+L('слов')+': '+words.length+(chs.length>1?' · '+L('глав')+': '+chs.length:'')+(rp>0?' · '+L('продолжаю с')+' '+Math.round(rp/words.length*100)+'%':'');
+  }catch(err){msg.textContent=L('Не удалось открыть')+': '+L(err.message)}
   e.target.value='';
 };
 document.addEventListener('keydown',e=>{
@@ -573,13 +587,13 @@ function arm(it){
   u.onend=()=>{
     clearInterval(it.iv);if(it.my!==spk)return;
     const el=it.t0?(performance.now()-it.t0)/1000:0;
-    if(el>.4){vk=.5*vk+.5*(it.ch/el/u.rate);vw+=it.n;vt+=el;$('avg').textContent='ср. '+Math.round(vw/vt*60)+' сл/мин'}
+    if(el>.4){vk=.5*vk+.5*(it.ch/el/u.rate);vw+=it.n;vt+=el;$('avg').textContent=L('ср.')+' '+Math.round(vw/vt*60)+' '+L('сл/мин')}
     i=it.b;
     if(i>=words.length){stop();upd();return}
     show();
     if(!it.next){const nx=mkUtt(i,it.my);it.next=nx;arm(nx);speechSynthesis.speak(nx.u)}
   };
-  u.onerror=ev=>{clearInterval(it.iv);if(it.my===spk){stop();$('msg').textContent='Озвучка недоступна: '+(ev.error||'ошибка')}};
+  u.onerror=ev=>{clearInterval(it.iv);if(it.my===spk){stop();$('msg').textContent=L('Озвучка недоступна')+': '+(ev.error||L('ошибка'))}};
 }
 let vrT=0;
 function voiceRefresh(){
@@ -596,7 +610,7 @@ function speakStep(){
   try{speechSynthesis.cancel()}catch(e){}
   speechSynthesis.speak(it.u);
 }
-if(!hasTTS){$('vhint').textContent='Озвучка недоступна в этом окне. Откройте страницу в обычном браузере (Safari или Chrome).';$('voice').disabled=true;$('vname').disabled=true}
+if(!hasTTS){$('vhint').textContent=L('Озвучка недоступна в этом окне. Откройте страницу в обычном браузере (Safari или Chrome).');$('voice').disabled=true;$('vname').disabled=true}
 const GN=['Русский','Українська','English (US)','Другие языки (по алфавиту)'];
 let dnames=null;
 function langName(v){
@@ -620,7 +634,7 @@ function fillVoices(){
     if(!g.length)return;
     if(k<3)g.sort((x,y)=>vq(y)-vq(x)||x.name.localeCompare(y.name));
     else g.sort((x,y)=>langName(x).localeCompare(langName(y),'ru')||x.name.localeCompare(y.name));
-    const og=document.createElement('optgroup');og.label=GN[k];
+    const og=document.createElement('optgroup');og.label=(k===3?L(GN[3]):GN[k]);
     g.forEach(v=>{const o=document.createElement('option');o.value=v.name;o.textContent=(vq(v)>=2?'★ ':'')+v.name+' · '+(k===3?langName(v):v.lang);og.appendChild(o)});
     sel.appendChild(og);
   });
@@ -628,14 +642,14 @@ function fillVoices(){
     if(!all.some(v=>v.name===S.vname)){const first=groups.find(g=>g.length);S.vname=first[0].name}
     sel.value=S.vname;
   }
-  $('vhint').textContent=!all.length?'':!groups[0].length?'Русских голосов не найдено, показаны все доступные.':all.some(v=>vq(v)>=2)?'Голоса со ★ звучат естественнее остальных.':'Нужен голос получше: скачайте «Расширенный» или Premium в настройках телефона (раздел «Речь» или «Синтез речи»).';
+  $('vhint').textContent=!all.length?'':!groups[0].length?L('Русских голосов не найдено, показаны все доступные.'):all.some(v=>vq(v)>=2)?L('Голоса со ★ звучат естественнее остальных.'):L('Нужен голос получше: скачайте «Расширенный» или Premium в настройках телефона (раздел «Речь» или «Синтез речи»).');
 }
-if(hasTTS){fillVoices();speechSynthesis.onvoiceschanged=fillVoices}
+if(hasTTS){fillVoices();speechSynthesis.onvoiceschanged=()=>{fillVoices();autoVoice()}}
 function vq(v){const n=v.name+' '+(v.voiceURI||'');let q=0;if(/natural|neural|нейро|premium|премиум|enhanced|расширен|улучш/i.test(n))q+=3;if(/google|microsoft|online/i.test(n))q+=1;if(!v.localService)q+=1;return q}
 $('vfloat').checked=S.vfloat;$('vfloat').onchange=e=>{S.vfloat=e.target.checked;save();voiceRefresh()};
 $('pitch').value=S.pitch;$('pv').textContent=S.pitch.toFixed(2);
 $('pitch').oninput=e=>{S.pitch=+e.target.value;$('pv').textContent=S.pitch.toFixed(2);save();voiceRefresh()};
-$('vname').onchange=e=>{S.vname=e.target.value;save();voiceRefresh()};
+$('vname').onchange=e=>{S.vname=e.target.value;save();try{const vv=speechSynthesis.getVoices().find(x=>x.name===S.vname);if(vv){S.vpref=S.vpref||{};S.vpref[vcode(vv)]=vv.name;save()}}catch(e){}voiceRefresh()};
 function syncVoice(){if(!S.voice)$('avg').textContent='';$('voice').checked=S.voice;$('vbtn').classList.toggle('on',S.voice);$('vbtn').setAttribute('aria-pressed',String(S.voice))}
 function syncWpm(){const v=S.voice&&hasTTS,sl=$('wpm');sl.max=v?450:1000;sl.value=v?S.vwpm:S.wpm;$('wv').textContent=sl.value}
 function setVoice(v){const was=playing;if(was)stop();S.voice=v;save();syncVoice();syncWpm();if(was)play()}
@@ -717,7 +731,7 @@ async function openParsed(id,title,list){
   await dbSave(id,title,list,pos);
   if(pos>0){i=pos;show()}
   try{localStorage.setItem('flow-last',id)}catch(e){}
-  renderList();return pos;
+  renderList();autoVoice();return pos;
 }
 async function openById(id,quiet){
   stop();
@@ -728,8 +742,8 @@ async function openById(id,quiet){
   if(pos>=words.length-3)pos=0;
   i=pos;show();
   try{localStorage.setItem('flow-last',id)}catch(e){}
-  savePos();renderList();
-  if(!quiet){$('msg').textContent='Открыто: '+m.title+(pos>0?' · продолжаю с '+Math.round(pos/words.length*100)+'%':'');window.scrollTo({top:0,behavior:'smooth'})}
+  savePos();renderList();autoVoice();
+  if(!quiet){$('msg').textContent=L('Открыто')+': '+m.title+(pos>0?' · '+L('продолжаю с')+' '+Math.round(pos/words.length*100)+'%':'');window.scrollTo({top:0,behavior:'smooth'})}
 }
 async function renderList(){
   const L=$('lib'),box=$('blist');
@@ -742,10 +756,10 @@ async function renderList(){
     b.className='bk-main';t.textContent=m.title;
     const av=document.createElement('em');av.className='bk-av';av.innerHTML=BOOK_ICON;
     const pos=m.id===bookId?i:(lsPos(m.id)??m.pos??0),pc=m.words?Math.min(100,Math.round(pos/m.words*100)):0;
-    const sp=document.createElement('span');sp.textContent=pc+'% · '+m.words.toLocaleString('ru-RU')+' слов';
+    const sp=document.createElement('span');sp.textContent=pc+'% · '+m.words.toLocaleString(LANG==='en'?'en-US':LANG==='uk'?'uk-UA':'ru-RU')+' '+L('слов');
     const bar=document.createElement('i'),u=document.createElement('u');u.style.width=pc+'%';bar.appendChild(u);
     b.append(av,t,sp,bar);b.onclick=()=>openById(m.id);
-    const x=document.createElement('button');x.className='bk-x';x.textContent='✕';x.setAttribute('aria-label','Убрать из списка');
+    const x=document.createElement('button');x.className='bk-x';x.textContent='✕';x.setAttribute('aria-label',L('Убрать из списка'));
     x.onclick=async()=>{await dbDel(m.id);renderList()};
     row.append(b,x);box.appendChild(row);
   });
@@ -875,7 +889,7 @@ function showBook(){
   }
   bkHl(bkc.bs,bkc.n);
   const avg=Math.max(40,bkc.guess);
-  $('bkinfo').textContent='стр. '+(Math.floor(i/avg)+1)+' из ~'+Math.ceil(words.length/avg)+' · '+Math.round(i/words.length*100)+'%';
+  $('bkinfo').textContent=L('стр.')+' '+(Math.floor(i/avg)+1)+' '+L('из')+' ~'+Math.ceil(words.length/avg)+' · '+Math.round(i/words.length*100)+'%';
   $('bkprev').disabled=bkc.bs<=0;$('bknext').disabled=bkc.bs+bkc.n>=words.length;
   upd();
 }
@@ -919,7 +933,7 @@ addEventListener('touchstart',()=>{touching=true},{passive:true});
 addEventListener('touchend',()=>{touching=false;bookSnapSoon()},{passive:true});
 addEventListener('touchcancel',()=>{touching=false;bookSnapSoon()},{passive:true});
 addEventListener('resize',()=>{setDockH();if(S.mode==='book')show()});
-let bgAudio=null,bgIgnore=false,bkTitle='';
+let bgAudio=null,bgIgnore=false,bkTitle='',bgUrl='',bgBlob=null;
 function silentWav(){
   const rate=8000,sec=30,n=rate*sec,buf=new Uint8Array(44+n),dv=new DataView(buf.buffer);
   const wr=(o,t)=>{for(let k=0;k<t.length;k++)buf[o+k]=t.charCodeAt(k)};
@@ -931,29 +945,50 @@ function silentWav(){
 }
 function bgMeta(){
   if(!('mediaSession' in navigator)||typeof MediaMetadata==='undefined')return;
-  try{navigator.mediaSession.metadata=new MediaMetadata({title:(S.lockTitle&&bkTitle)?bkTitle:'Поток',artist:'Озвучка',artwork:[{src:'./icon-192.png',sizes:'192x192',type:'image/png'},{src:'./icon-512.png',sizes:'512x512',type:'image/png'}]})}catch(e){}
+  try{navigator.mediaSession.metadata=new MediaMetadata({title:(S.lockTitle&&bkTitle)?bkTitle:'Поток',artist:L('Озвучка'),artwork:[{src:'./icon-192.png',sizes:'192x192',type:'image/png'},{src:'./icon-512.png',sizes:'512x512',type:'image/png'}]})}catch(e){}
 }
+let bgT=0;
 function bgStart(){
+  clearTimeout(bgT);
   if(!S.bgvoice||!S.voice||!hasTTS)return;
   try{
-    if(!bgAudio){bgAudio=new Audio();bgAudio.loop=true;bgAudio.src=URL.createObjectURL(silentWav());bgAudio.onpause=()=>{if(!bgIgnore&&playing)stop()}}
+    if(!bgAudio){
+      if(!bgBlob)bgBlob=silentWav();
+      bgUrl=URL.createObjectURL(bgBlob);
+      bgAudio=new Audio();bgAudio.loop=true;bgAudio.src=bgUrl;
+      bgAudio.onpause=()=>{if(!bgIgnore&&playing)stop()};
+    }
     const p=bgAudio.play();if(p&&p.catch)p.catch(()=>{});
   }catch(e){}
-  bgMeta();
-  if('mediaSession' in navigator)navigator.mediaSession.playbackState='playing';
+  bgMeta();bgActions(true);
+  if('mediaSession' in navigator){try{navigator.mediaSession.playbackState='playing'}catch(e){}}
 }
-function bgStop(){
-  try{if(bgAudio){bgIgnore=true;bgAudio.pause();setTimeout(()=>{bgIgnore=false},300)}}catch(e){}
-  if('mediaSession' in navigator)navigator.mediaSession.playbackState='paused';
+function bgTeardown(){
+  bgIgnore=true;
+  try{if(bgAudio){bgAudio.pause();bgAudio.removeAttribute('src');bgAudio.load()}}catch(e){}
+  if(bgUrl){try{URL.revokeObjectURL(bgUrl)}catch(e){}bgUrl=''}
+  bgAudio=null;
+  if('mediaSession' in navigator){
+    try{navigator.mediaSession.playbackState='none';navigator.mediaSession.metadata=null}catch(e){}
+    bgActions(false);
+  }
+  setTimeout(()=>{bgIgnore=false},400);
+}
+function bgStop(now){
+  clearTimeout(bgT);
+  if(now){bgTeardown();return}
+  try{if(bgAudio){bgIgnore=true;bgAudio.pause();setTimeout(()=>{bgIgnore=false},400)}}catch(e){}
+  if('mediaSession' in navigator){try{navigator.mediaSession.playbackState='paused'}catch(e){}}
+  bgT=setTimeout(()=>{if(!playing)bgTeardown()},1200);
 }
 function chapJump(d){
   if(!words.length)return;
   if(chs.length>1){const c=Math.max(0,Math.min(chs.length-1,chIdx(i)+d));seekTo(chs[c].s)}
   else seekTo(i+d*150);
 }
-function bgActions(){
+function bgActions(on){
   if(!('mediaSession' in navigator))return;
-  const ms=navigator.mediaSession,set=(a,f)=>{try{ms.setActionHandler(a,f)}catch(e){}};
+  const ms=navigator.mediaSession,set=(a,f)=>{try{ms.setActionHandler(a,on?f:null)}catch(e){}};
   set('play',()=>{if(!playing)play()});
   set('pause',()=>{if(playing)stop()});
   set('stop',()=>{if(playing)stop()});
@@ -972,17 +1007,133 @@ const IC={
  play:'<svg viewBox="0 0 32 32" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M10 7.5v17a1.2 1.2 0 0 0 1.8 1l14-8.5a1.2 1.2 0 0 0 0-2L11.8 6.5a1.2 1.2 0 0 0-1.8 1z"/></svg>',
  pause:'<svg viewBox="0 0 32 32" width="20" height="20" fill="currentColor" aria-hidden="true"><rect x="9" y="7" width="5" height="18" rx="1.8"/><rect x="18" y="7" width="5" height="18" rx="1.8"/></svg>'
 };
-$('back').innerHTML=IC.back;$('fwd').innerHTML=IC.fwd;$('vbtn').innerHTML=IC.spk;$('play').innerHTML=IC.play+'<span>Читать</span>';
+$('back').innerHTML=IC.back;$('fwd').innerHTML=IC.fwd;$('vbtn').innerHTML=IC.spk;$('play').innerHTML=IC.play+'<span>'+L('Читать')+'</span>';
 bgActions();
+const EXC='#out,#page,#trow,#bkpage,#bkmeas,#chap,.bk-main b,#txt,script,style,.pk-say';
+const nodeRec=new WeakMap(),attrRec=new WeakMap();
+function trStr(str){if(LANG==='ru')return str;const r=TR[str];return r?r[LANG==='uk'?0:1]:str}
+function trText(n){
+  const p=n.parentElement;if(!p||p.closest(EXC))return;
+  const cur=n.nodeValue,rec=nodeRec.get(n),base=(rec&&cur===rec.t)?rec.o:cur;
+  const m=/^(\s*)([\s\S]*?)(\s*)$/.exec(base);
+  if(!m||!m[2])return;
+  const out=m[1]+trStr(m[2])+m[3];
+  nodeRec.set(n,{o:base,t:out});
+  if(out!==cur)n.nodeValue=out;
+}
+function trAttrs(el){
+  if(!el.getAttribute||(el.closest&&el.closest('script,style')))return;
+  for(const a of ['aria-label','placeholder','title','label']){
+    if(!el.hasAttribute(a))continue;
+    let rec=attrRec.get(el);if(!rec){rec={};attrRec.set(el,rec)}
+    const cur=el.getAttribute(a),r=rec[a],base=(r&&cur===r.t)?r.o:cur,out=trStr(base);
+    rec[a]={o:base,t:out};
+    if(out!==cur)el.setAttribute(a,out);
+  }
+}
+function trTree(root){
+  const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let n;
+  while((n=w.nextNode()))trText(n);
+  if(root.querySelectorAll)root.querySelectorAll('[aria-label],[placeholder],[title],[label]').forEach(trAttrs);
+  if(root.nodeType===1)trAttrs(root);
+}
+const trMO=new MutationObserver(recs=>{
+  if(LANG==='ru')return;
+  for(const r of recs){
+    if(r.type==='characterData'){trText(r.target);continue}
+    r.addedNodes.forEach(n=>{
+      if(n.nodeType===3)trText(n);
+      else if(n.nodeType===1&&!(n.closest&&n.closest(EXC)))trTree(n);
+    });
+  }
+});
+function resolveLang(){
+  const p=S.lang||'auto';
+  if(p==='ru'||p==='uk'||p==='en')return p;
+  const nl=String((navigator.languages&&navigator.languages[0])||navigator.language||'ru').toLowerCase();
+  if(nl.startsWith('uk'))return 'uk';
+  if(nl.startsWith('ru')||nl.startsWith('be'))return 'ru';
+  return 'en';
+}
+let usingSample=false;
+function sampleText(){return SAMPLES[LANG]||SAMPLES.ru}
+function applyLang(){
+  LANG=resolveLang();
+  document.documentElement.lang=LANG;
+  trTree(document.body);
+  document.title=L(TITLE_RU);
+  if(usingSample&&!bookId){setText(sampleText());usingSample=true}
+  thFor='';fillThemes();
+  if(hasTTS)fillVoices();
+  $('play').innerHTML=(playing?IC.pause:IC.play)+'<span>'+L(playing?'Пауза':'Читать')+'</span>';
+  if(typeof pk!=='undefined'&&pk){const sg=pk.querySelector('.pk-sign');if(sg)sg.textContent='🥕 '+L('Перерыв на морковку')}
+  renderList();show();upd();autoVoice();
+}
+function detectLang(txt){
+  let cyr=0,lat=0,ukS=0,ruS=0;
+  const s=String(txt||'').toLowerCase();
+  for(let k=0;k<s.length;k++){
+    const c=s[k];
+    if((c>='а'&&c<='я')||c==='ё'||c==='і'||c==='ї'||c==='є'||c==='ґ'){
+      cyr++;
+      if(c==='і'||c==='ї'||c==='є'||c==='ґ')ukS++;
+      else if(c==='ы'||c==='э'||c==='ъ'||c==='ё')ruS++;
+    }else if(c>='a'&&c<='z')lat++;
+  }
+  if(cyr+lat<20)return null;
+  if(lat>cyr*1.5)return 'en';
+  return ukS>ruS?'uk':'ru';
+}
+function vcode(v){
+  const l=String((v&&v.lang)||'').replace('_','-').toLowerCase();
+  if(l.startsWith('ru'))return 'ru';
+  if(l.startsWith('uk'))return 'uk';
+  if(l.startsWith('en'))return 'en';
+  return l.slice(0,2);
+}
+function pickVoiceFor(lang){
+  const all=speechSynthesis.getVoices().filter(v=>vcode(v)===lang);
+  if(!all.length)return null;
+  const pref=S.vpref&&S.vpref[lang];
+  if(pref){const v=all.find(x=>x.name===pref);if(v)return v}
+  let pool=all;
+  if(lang==='en'){const us=all.filter(v=>/en[-_]us/i.test(v.lang));if(us.length)pool=us}
+  return pool.slice().sort((a,b)=>vq(b)-vq(a)||a.name.localeCompare(b.name))[0];
+}
+function autoVoice(){
+  if(!hasTTS||!words.length)return;
+  const lang=detectLang(words.slice(i,i+300).join(' '));
+  const el=$('vlang');
+  if(el)el.textContent=lang?L('Язык текста')+': '+L({ru:'русский',uk:'украинский',en:'английский'}[lang]):'';
+  if(!lang||!S.autoVoice)return;
+  let cur=null;try{cur=speechSynthesis.getVoices().find(v=>v.name===S.vname)}catch(e){}
+  if(cur&&vcode(cur)===lang)return;
+  let v=null;try{v=pickVoiceFor(lang)}catch(e){}
+  if(v){S.vname=v.name;save();const sel=$('vname');if(sel)sel.value=S.vname}
+}
+function initI18n(){
+  $('lang').value=S.lang||'auto';
+  $('lang').onchange=e=>{S.lang=e.target.value;save();applyLang()};
+  $('autovoice').checked=!!S.autoVoice;
+  $('autovoice').onchange=e=>{S.autoVoice=e.target.checked;save();autoVoice()};
+  trMO.observe(document.body,{childList:true,characterData:true,subtree:true});
+  applyLang();
+}
+document.addEventListener('visibilitychange',()=>{
+  if(document.visibilityState!=='hidden')return;
+  if(!playing){bgStop(true);return}
+  if(!(S.voice&&S.bgvoice&&hasTTS))stop();
+});
+addEventListener('pagehide',()=>{bgStop(true)});
 function asegs(){document.querySelectorAll('#aseg button').forEach(b=>b.classList.toggle('on',b.dataset.a===S.align))}
 document.querySelectorAll('#aseg button').forEach(b=>b.onclick=()=>{S.align=b.dataset.a;save();asegs();show()});
 segs();msegs();asegs();if(S.style!=='orb')S.style='classic';$('style').value=S.style;$('style').onchange=e=>{S.style=e.target.value;save();applyTheme();show()};
 syncVoice();syncWpm();$('bio').checked=S.bio;applyTheme();
 $('txt').value=txt;
 let p0=0;try{p0=+localStorage.getItem('flow-i')}catch(e){}
-setText(txt||SAMPLE);
+const smp=Object.values(SAMPLES).includes(txt);setText((txt&&!smp)?txt:sampleText());usingSample=!txt||smp;
 if(txt&&p0>0&&p0<words.length){i=p0;show()}
-document.querySelectorAll('input[type=range]').forEach(enhanceRange);setDockH();if(window.ResizeObserver)new ResizeObserver(setDockH).observe(document.querySelector('.dock'));initLib();
+document.querySelectorAll('input[type=range]').forEach(enhanceRange);setDockH();if(window.ResizeObserver)new ResizeObserver(setDockH).observe(document.querySelector('.dock'));initLib();initI18n();
 </script>
 <script>
 // Регистрация PWA: приложение остаётся обычной веб-страницей, если SW недоступен.
